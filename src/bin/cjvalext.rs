@@ -2,7 +2,7 @@ extern crate clap;
 use clap::Parser;
 use std::path::PathBuf;
 
-use jsonschema::{Draft, JSONSchema};
+use jsonschema::Draft;
 use serde_json::Value;
 
 #[derive(Parser)]
@@ -57,19 +57,16 @@ fn main() {
         }
     }
     // let schema = serde_json::from_str(schema_str).unwrap();
-    let compiled = JSONSchema::options()
+    let compiled = jsonschema::options()
         .with_draft(Draft::Draft7)
-        .compile(&schema)
+        .build(&schema)
         .expect("A valid schema");
-    let result = compiled.validate(&j);
     // let mut ls_errors: Vec<String> = Vec::new();
-    if let Err(errors) = result {
+    for error in compiled.iter_errors(&j) {
         valid = false;
-        for error in errors {
-            let s: String = format!("{} [path:{}]", error, error.instance_path);
-            // ls_errors.push(s);
-            println!("ERROR: {}", s);
-        }
+        let s: String = format!("{} [path:{}]", error, error.instance_path());
+        // ls_errors.push(s);
+        println!("ERROR: {}", s);
     }
 
     //-- validate the URLs and $ref, only a few allowed

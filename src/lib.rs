@@ -57,7 +57,7 @@
 
 use anyhow::{anyhow, Result};
 use indexmap::IndexMap;
-use jsonschema::{Draft, JSONSchema};
+use jsonschema::{Draft, Registry, Validator};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serde_json::Value;
@@ -729,28 +729,22 @@ impl CJValidator {
         }
 
         if self.is_cjfeature == false {
-            let compiled = JSONSchema::options()
+            let compiled = jsonschema::options()
                 .with_draft(Draft::Draft7)
-                .compile(&self.jschema_cj)
+                .build(&self.jschema_cj)
                 .expect("A valid schema");
-            let result = compiled.validate(&self.j);
-            if let Err(errors) = result {
-                for error in errors {
-                    let s: String = format!("{} [path:{}]", error, error.instance_path);
-                    ls_errors.push(s);
-                }
+            for error in compiled.iter_errors(&self.j) {
+                let s: String = format!("{} [path:{}]", error, error.instance_path());
+                ls_errors.push(s);
             }
         } else {
-            let compiled = JSONSchema::options()
+            let compiled = jsonschema::options()
                 .with_draft(Draft::Draft7)
-                .compile(&self.jschema_cjf)
+                .build(&self.jschema_cjf)
                 .expect("A valid schema");
-            let result = compiled.validate(&self.j);
-            if let Err(errors) = result {
-                for error in errors {
-                    let s: String = format!("{} [path:{}]", error, error.instance_path);
-                    ls_errors.push(s);
-                }
+            for error in compiled.iter_errors(&self.j) {
+                let s: String = format!("{} [path:{}]", error, error.instance_path());
+                ls_errors.push(s);
             }
         }
         if ls_errors.is_empty() {
@@ -788,12 +782,9 @@ impl CJValidator {
                 let tmp = cos.get(co).unwrap().as_object().unwrap();
                 if tmp["type"].as_str().unwrap() == eco {
                     // println!("here");
-                    let result = compiled.validate(&self.j["CityObjects"][co]);
-                    if let Err(errors) = result {
-                        for error in errors {
-                            let s: String = format!("{} [path:{}]", error, error.instance_path);
-                            ls_errors.push(s);
-                        }
+                    for error in compiled.iter_errors(&self.j["CityObjects"][co]) {
+                        let s: String = format!("{} [path:{}]", error, error.instance_path());
+                        ls_errors.push(s);
                     }
                 }
             }
@@ -833,12 +824,9 @@ impl CJValidator {
 
             for k in self.j.as_object().unwrap().keys() {
                 if k == rp {
-                    let result = compiled.validate(&self.j[k]);
-                    if let Err(errors) = result {
-                        for error in errors {
-                            let s: String = format!("{} [path:{}]", error, error.instance_path);
-                            ls_errors.push(s);
-                        }
+                    for error in compiled.iter_errors(&self.j[k]) {
+                        let s: String = format!("{} [path:{}]", error, error.instance_path());
+                        ls_errors.push(s);
                     }
                 }
             }
@@ -879,16 +867,17 @@ impl CJValidator {
                         && tmp.contains_key("attributes")
                         && tmp["attributes"].as_object().unwrap().contains_key(eatt)
                     {
-                        let result =
-                            compiled.validate(&self.j["CityObjects"][oneco]["attributes"][eatt]);
-                        if let Err(errors) = result {
-                            for error in errors {
-                                let s: String = format!(
-                                    "/CityObjects/{}/{} -- {} [path:{}]",
-                                    oneco, eatt, error, error.instance_path
-                                );
-                                ls_errors.push(s);
-                            }
+                        for error in
+                            compiled.iter_errors(&self.j["CityObjects"][oneco]["attributes"][eatt])
+                        {
+                            let s: String = format!(
+                                "/CityObjects/{}/{} -- {} [path:{}]",
+                                oneco,
+                                eatt,
+                                error,
+                                error.instance_path()
+                            );
+                            ls_errors.push(s);
                         }
                     }
                 }
@@ -941,18 +930,17 @@ impl CJValidator {
                             for (j, surf) in surfs.unwrap().iter().enumerate() {
                                 let tmp = surf.as_object().unwrap();
                                 if tmp["type"].as_str().unwrap() == semsurf {
-                                    let result = compiled.validate(
+                                    for error in compiled.iter_errors(
                                         &self.j["CityObjects"][key]["geometry"][i]["semantics"]
                                             ["surfaces"][j],
-                                    );
-                                    if let Err(errors) = result {
-                                        for error in errors {
-                                            let s: String = format!(
-                                                "/CityObjects/{} -- {} [path:{}]",
-                                                key, error, error.instance_path
-                                            );
-                                            ls_errors.push(s);
-                                        }
+                                    ) {
+                                        let s: String = format!(
+                                            "/CityObjects/{} -- {} [path:{}]",
+                                            key,
+                                            error,
+                                            error.instance_path()
+                                        );
+                                        ls_errors.push(s);
                                     }
                                 }
                             }
@@ -968,35 +956,43 @@ impl CJValidator {
         }
     }
 
-    fn get_compiled_schema_extension(&self, schema: &Value) -> Option<JSONSchema> {
+    fn get_compiled_schema_extension(&self, schema: &Value) -> Option<Validator> {
         if self.version_file == 11 {
             let s_1 = include_str!("../schemas/11/cityobjects.schema.json");
             let s_2 = include_str!("../schemas/11/geomprimitives.schema.json");
             let s_3 = include_str!("../schemas/11/appearance.schema.json");
             let s_4 = include_str!("../schemas/11/geomtemplates.schema.json");
-            let schema_1 = serde_json::from_str(s_1).unwrap();
-            let schema_2 = serde_json::from_str(s_2).unwrap();
-            let schema_3 = serde_json::from_str(s_3).unwrap();
-            let schema_4 = serde_json::from_str(s_4).unwrap();
-            let compiled = JSONSchema::options()
+            let schema_1: Value = serde_json::from_str(s_1).unwrap();
+            let schema_2: Value = serde_json::from_str(s_2).unwrap();
+            let schema_3: Value = serde_json::from_str(s_3).unwrap();
+            let schema_4: Value = serde_json::from_str(s_4).unwrap();
+            let registry = Registry::new()
+                .draft(Draft::Draft7)
+                .extend([
+                    (
+                        "https://www.cityjson.org/schemas/1.1.0/cityobjects.schema.json",
+                        schema_1,
+                    ),
+                    (
+                        "https://www.cityjson.org/schemas/1.1.0/geomprimitives.schema.json",
+                        schema_2,
+                    ),
+                    (
+                        "https://www.cityjson.org/schemas/1.1.0/appearance.schema.json",
+                        schema_3,
+                    ),
+                    (
+                        "https://www.cityjson.org/schemas/1.1.0/geomtemplates.schema.json",
+                        schema_4,
+                    ),
+                ])
+                .expect("Valid schema URIs")
+                .prepare()
+                .expect("Valid schemas");
+            let compiled = jsonschema::options()
                 .with_draft(Draft::Draft7)
-                .with_document(
-                    "https://www.cityjson.org/schemas/1.1.0/cityobjects.schema.json".to_string(),
-                    schema_1,
-                )
-                .with_document(
-                    "https://www.cityjson.org/schemas/1.1.0/geomprimitives.schema.json".to_string(),
-                    schema_2,
-                )
-                .with_document(
-                    "https://www.cityjson.org/schemas/1.1.0/appearance.schema.json".to_string(),
-                    schema_3,
-                )
-                .with_document(
-                    "https://www.cityjson.org/schemas/1.1.0/geomtemplates.schema.json".to_string(),
-                    schema_4,
-                )
-                .compile(&schema)
+                .with_registry(&registry)
+                .build(&schema)
                 .expect("A valid schema");
             return Some(compiled);
         } else if self.version_file == 20 {
@@ -1004,29 +1000,37 @@ impl CJValidator {
             let s_2 = include_str!("../schemas/20/geomprimitives.schema.json");
             let s_3 = include_str!("../schemas/20/appearance.schema.json");
             let s_4 = include_str!("../schemas/20/geomtemplates.schema.json");
-            let schema_1 = serde_json::from_str(s_1).unwrap();
-            let schema_2 = serde_json::from_str(s_2).unwrap();
-            let schema_3 = serde_json::from_str(s_3).unwrap();
-            let schema_4 = serde_json::from_str(s_4).unwrap();
-            let compiled = JSONSchema::options()
+            let schema_1: Value = serde_json::from_str(s_1).unwrap();
+            let schema_2: Value = serde_json::from_str(s_2).unwrap();
+            let schema_3: Value = serde_json::from_str(s_3).unwrap();
+            let schema_4: Value = serde_json::from_str(s_4).unwrap();
+            let registry = Registry::new()
+                .draft(Draft::Draft7)
+                .extend([
+                    (
+                        "https://www.cityjson.org/schemas/2.0.0/cityobjects.schema.json",
+                        schema_1,
+                    ),
+                    (
+                        "https://www.cityjson.org/schemas/2.0.0/geomprimitives.schema.json",
+                        schema_2,
+                    ),
+                    (
+                        "https://www.cityjson.org/schemas/2.0.0/appearance.schema.json",
+                        schema_3,
+                    ),
+                    (
+                        "https://www.cityjson.org/schemas/2.0.0/geomtemplates.schema.json",
+                        schema_4,
+                    ),
+                ])
+                .expect("Valid schema URIs")
+                .prepare()
+                .expect("Valid schemas");
+            let compiled = jsonschema::options()
                 .with_draft(Draft::Draft7)
-                .with_document(
-                    "https://www.cityjson.org/schemas/2.0.0/cityobjects.schema.json".to_string(),
-                    schema_1,
-                )
-                .with_document(
-                    "https://www.cityjson.org/schemas/2.0.0/geomprimitives.schema.json".to_string(),
-                    schema_2,
-                )
-                .with_document(
-                    "https://www.cityjson.org/schemas/2.0.0/appearance.schema.json".to_string(),
-                    schema_3,
-                )
-                .with_document(
-                    "https://www.cityjson.org/schemas/2.0.0/geomtemplates.schema.json".to_string(),
-                    schema_4,
-                )
-                .compile(&schema)
+                .with_registry(&registry)
+                .build(&schema)
                 .expect("A valid schema");
             return Some(compiled);
         } else {
