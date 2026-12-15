@@ -45,3 +45,13 @@ fn valid_integer() {
     let re = v.validate();
     assert!(re["duplicate_vertices"].is_valid());
 }
+
+#[test]
+fn valid_no_key_collision() {
+    // [1,23,4] and [12,3,4] are different vertices
+    let mut j = get_data();
+    j["vertices"] = serde_json::json!([[1, 23, 4], [12, 3, 4], [5, 6, 7]]);
+    let v: CJValidator = CJValidator::from_str(&j.to_string());
+    let re = v.validate();
+    assert!(re["duplicate_vertices"].is_valid());
+}
