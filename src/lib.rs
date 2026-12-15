@@ -1365,15 +1365,9 @@ impl CJValidator {
         let mut uniques = HashSet::new();
         for i in 0..vs.len() {
             let v = vs[i].as_array().unwrap();
-            let s: String = format!(
-                "{}{}{}",
-                v[0].to_string(),
-                v[1].to_string(),
-                v[2].to_string()
-            );
-            if !uniques.contains(&s) {
-                uniques.insert(s);
-            } else {
+            // a tuple key keeps the coordinates apart: [1,23,4] and [12,3,4] are different
+            let key = (v[0].to_string(), v[1].to_string(), v[2].to_string());
+            if !uniques.insert(key) {
                 ls_errors.push(format!("Vertex ({}, {}, {}) duplicated", v[0], v[1], v[2]));
             }
         }
