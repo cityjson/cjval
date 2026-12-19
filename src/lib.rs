@@ -1365,12 +1365,7 @@ impl CJValidator {
         let mut uniques = HashSet::new();
         for i in 0..vs.len() {
             let v = vs[i].as_array().unwrap();
-            let s: String = format!(
-                "{}{}{}",
-                v[0].to_string(),
-                v[1].to_string(),
-                v[2].to_string()
-            );
+            let s = (v[0].to_string(), v[1].to_string(), v[2].to_string());
             if !uniques.contains(&s) {
                 uniques.insert(s);
             } else {
