@@ -45,3 +45,31 @@ fn valid_integer() {
     let re = v.validate();
     assert!(re["duplicate_vertices"].is_valid());
 }
+
+#[test]
+fn valid_distinct_coordinates_with_same_concatenation() {
+    let j_str = r#"
+        {
+            "type": "CityJSON",
+            "version": "2.0",
+            "transform": {
+                "scale": [1.0, 1.0, 1.0],
+                "translate": [0.0, 0.0, 0.0]
+            },
+            "CityObjects": {
+                "b1": {
+                    "type": "Building",
+                    "geometry": [{
+                        "type": "MultiSurface",
+                        "lod": "1",
+                        "boundaries": [[[0, 1, 2]]]
+                    }]
+                }
+            },
+            "vertices": [[1, 23, 4], [12, 3, 4], [5, 6, 7]]
+        }
+        "#;
+    let v: CJValidator = CJValidator::from_str(j_str);
+    let re = v.validate();
+    assert!(re["duplicate_vertices"].is_valid());
+}
